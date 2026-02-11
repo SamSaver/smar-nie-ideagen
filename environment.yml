@@ -1,0 +1,17 @@
+name: ideagen-py38
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.8
+  - "numpy<1.26"
+  - pandas
+  - lxml
+  - beautifulsoup4
+  - pypdf2
+  - "spacy<3.8"
+  - "polars<0.20"
+  - sparqlwrapper
+  - python-dotenv
+  - pip
+  - pip:
