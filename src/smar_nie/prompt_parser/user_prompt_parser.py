@@ -18,8 +18,8 @@ class UserPromptParser:
         self.use_cache = use_cache
         self.temperature = temperature
         self._cache: Dict[Tuple[str, float], Dict[str, Any]] = {}
-
-    def run(self, prompt: str, temperature: Optional[float] = None) -> Dict[str, Any]:
+    
+    def run(self, prompt: str, temperature: Optional[float] = 0.0) -> Dict[str, Any]:
         """
         Execute the full prompt → payload → DAG pipeline.
 
@@ -38,10 +38,22 @@ class UserPromptParser:
         if self.use_cache and key in self._cache:
             payload = self._cache[key]
         else:
-            payload = call_model(self.client, prompt_text=prompt, temperature=temperature)
+            # first attempt
+            payload = call_model(self.client, prompt_text=prompt, temperature=temp)
+            # validate & single retry (deterministic + JSON strict) if needed
+            try:
+                self.validate_indices(payload)
+            except Exception:
+                # one guarded retry; avoid inflating latency on good days
+                payload = call_model(
+                    self.client,
+                    prompt_text=prompt,
+                    temperature=0.0,                  # deterministic
+                )
             if self.use_cache:
                 self._cache[key] = payload
 
+        # final validation: if still broken, let it raise (rare)
         self.validate_indices(payload)
         G, kept = self.build_graph(payload)
         lines = self.triples_as_text(payload, kept)

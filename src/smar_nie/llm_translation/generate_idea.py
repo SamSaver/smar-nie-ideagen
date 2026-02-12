@@ -1,5 +1,6 @@
 from __future__ import annotations
 from typing import List, Dict, Any, Callable, Optional
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import networkx as nx
 from smar_nie.smar.smar import SMAR
@@ -42,13 +43,26 @@ class SMARRunner:
         selection_key: str = "score",
         chat_client=None,
         chat_deployment: Optional[str] = None,
+        max_workers: int = 15,
     ) -> Dict[str, Any]:
         
         smar = SMAR(Ga, embed_func, task_context, model_embeddings)
         chosen = smar.select_top_k_nie(nie_results, k=k, key=selection_key)
+        # TODO: Added parallizability but it increases time complexity for current cases
+        # TODO: Might think later on adding this afterwards.
         items = []
         for rec in chosen:
             items.append(smar.run_smar_on_nie_result(rec))
+        # items: List[Dict[str, Any]] = []
+        # if chosen:
+        #     with ThreadPoolExecutor(max_workers=min(max_workers, len(chosen))) as pool:
+        #         futs = {pool.submit(smar.run_smar_on_nie_result, rec): rec for rec in chosen}
+        #         for fut in as_completed(futs):
+        #             try:
+        #                 items.append(fut.result())
+        #             except Exception:
+        #                 # best-effort: skip a failing item
+        #                 continue
         prompt = build_multi_output_narrative(task_context, items)
         out = {"prompt": prompt, "items": items}
         if chat_client and chat_deployment:
