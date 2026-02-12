@@ -1,215 +1,149 @@
 {
-  "prompt": "You are an expert research assistant.\n\nGoal\nWrite one cohesive analogy-driven idea narrative (8-14 sentences) that synthesizes multiple SOURCE pathways by comparing them to patterns in an ANALOGY domain.\n\nStrict constraints\n- Use 3-6 explicit “just as [ANALOGY] …, so [SOURCE] …” bridges across the different pathways.\n- Ground ONLY in the provided entities, SOURCE→ANALOGY mappings, and ANALOGY relations. No new entities.\n- If an edge has source=ANALOGY_SYNTH, hedge appropriately.\n- Conclude with 2-3 testable next steps (bulleted, ≤ 20 words each) that cut across the pathways.\n\nSOURCE domain context (shared)\nCan you generate some innovative ideas for treating secondary progressive multiple sclerosis, focusing on potential new therapies, advanced treatment methods, and novel approaches to manage symptoms and slow disease progression.\n\nPathway evidence\n\nPathway 1\nSOURCE entities: 10% of ms patients, advanced treatment method, secondarily progressive ms, siponimod, understanding of disease progression\nANALOGY mapping:\n- understanding of disease progression  →  targeted therapy\n- secondarily progressive ms  →  older treatment algorithms\n- siponimod  →  immunotherapy\n- advanced treatment method  →  cancer\n- 10% of ms patients  →  chemotherapy\nANALOGY relations:\n- (understanding of disease progression) -[rel; src=ANALOGY]-> (advanced treatment method)\n- (siponimod) -[rel; src=ANALOGY]-> (secondarily progressive ms)\n- (10% of ms patients) -[rel; src=ANALOGY]-> (siponimod)\n\nPathway 2\nSOURCE entities: 10% of ms patients, advanced treatment method, secondarily progressive ms, siponimod\nANALOGY mapping:\n- siponimod  →  immunotherapy\n- secondarily progressive ms  →  main strategy\n- advanced treatment method  →  chemotherapy\n- 10% of ms patients  →  many patients\nANALOGY relations:\n- (advanced treatment method) -[rel; src=ANALOGY]-> (secondarily progressive ms)\n- (advanced treatment method) -[rel; src=ANALOGY]-> (10% of ms patients)\n\nPathway 3\nSOURCE entities: 10% of ms patients, advanced treatment method, secondarily progressive ms, siponimod\nANALOGY mapping:\n- advanced treatment method  →  targeted therapy\n- secondarily progressive ms  →  older treatment algorithms\n- siponimod  →  immunotherapy\n- 10% of ms patients  →  standard of care\nANALOGY relations:\n- (advanced treatment method) -[rel; src=ANALOGY]-> (10% of ms patients)\n- (siponimod) -[rel; src=ANALOGY]-> (secondarily progressive ms)\n\nPathway 4\nSOURCE entities: 10% of ms patients, advanced treatment method, secondarily progressive ms, siponimod\nANALOGY mapping:\n- secondarily progressive ms  →  main strategy\n- siponimod  →  immunotherapy\n- advanced treatment method  →  chemotherapy\n- 10% of ms patients  →  cancer\nANALOGY relations:\n- (siponimod) -[rel; src=ANALOGY]-> (secondarily progressive ms)\n- (advanced treatment method) -[rel; src=ANALOGY]-> (siponimod)\n- (advanced treatment method) -[rel; src=ANALOGY]-> (10% of ms patients)\n\nPathway 5\nSOURCE entities: disease progression, frequency and severity of exacerbations, interferon beta-1a, interferon beta-1b\nANALOGY mapping:\n- disease progression  →  main strategy\n- frequency and severity of exacerbations  →  chemotherapy\n- interferon beta-1b  →  immunotherapy\n- interferon beta-1a  →  effective new therapy\nANALOGY relations:\n- (frequency and severity of exacerbations) -[rel; src=ANALOGY]-> (disease progression)\n- (interferon beta-1b) -[rel; src=ANALOGY]-> (interferon beta-1a)\n\nWrite:\n- A single flowing narrative (no headings), weaving multiple analogy bridges.\n- End with a mini list titled \"Next steps:\" containing 2-3 cross-cutting, testable actions.",
+  "prompt": "You are an expert research assistant.\n\nGoal\nWrite one cohesive analogy-driven idea narrative (8-14 sentences) that synthesizes multiple SOURCE pathways by comparing them to patterns in an ANALOGY domain.\n\nStrict constraints\n- Use 3-6 explicit “just as [ANALOGY] …, so [SOURCE] …” bridges across the different pathways.\n- Ground ONLY in the provided entities, SOURCE→ANALOGY mappings, and ANALOGY relations. No new entities.\n- If an edge has source=ANALOGY_SYNTH, hedge appropriately.\n- Conclude with 2-3 testable next steps (bulleted, ≤ 20 words each) that cut across the pathways.\n\nSOURCE domain context (shared)\nCan you generate some innovative ideas for treating secondary progressive multiple sclerosis, focusing on potential new therapies, advanced treatment methods, and novel approaches to manage symptoms and slow disease progression.\n\nPathway evidence\n\nPathway 1\nSOURCE entities: analysis, disease progression, interferon beta-1a, interferon beta-1b, multiple sclerosis, new and emerging treatments\nANALOGY mapping:\n- interferon beta-1b  →  surgery\n- multiple sclerosis  →  cancer\n- disease progression  →  patient education\n- new and emerging treatments  →  outcomes\n- interferon beta-1a  →  treatment options\n- analysis  →  advancements\nANALOGY relations:\n- (none)\n\nPathway 2\nSOURCE entities: disease progression, interferon beta-1a\nANALOGY mapping:\n- interferon beta-1a  →  cancer patient education\n- disease progression  →  challenges\nANALOGY relations:\n- (none)\n\nPathway 3\nSOURCE entities: clinically isolated syndrome, disease progression, interferon beta-1a, interferon beta-1b, multiple sclerosis\nANALOGY mapping:\n- disease progression  →  treatments\n- multiple sclerosis  →  surgery\n- clinically isolated syndrome  →  therapeutic options\n- interferon beta-1b  →  treatment options\n- interferon beta-1a  →  advancement\nANALOGY relations:\n- (clinically isolated syndrome) -[rel; src=ANALOGY]-> (multiple sclerosis)\n\nPathway 4\nSOURCE entities: 700,000 eu people, analysis, disease progression, new and emerging treatments, primary progressive multiple sclerosis\nANALOGY mapping:\n- analysis  →  study\n- new and emerging treatments  →  new therapies\n- disease progression  →  advances\n- primary progressive multiple sclerosis  →  overview\n- 700,000 eu people  →  millions of deaths worldwide every year\nANALOGY relations:\n- (none)\n\nPathway 5\nSOURCE entities: disease progression models, modeling disease progression trajectories, multiple sclerosis, new treatments, non-linear and heterogeneous disease progression, primary progressive multiple sclerosis\nANALOGY mapping:\n- primary progressive multiple sclerosis  →  cancer\n- multiple sclerosis  →  patient education\n- non-linear and heterogeneous disease progression  →  outcomes\n- modeling disease progression trajectories  →  surgery\n- new treatments  →  treatment options\n- disease progression models  →  advancements\nANALOGY relations:\n- (none)\n\nWrite:\n- A single flowing narrative (no headings), weaving multiple analogy bridges.\n- End with a mini list titled \"Next steps:\" containing 2-3 cross-cutting, testable actions.",
   "items": [
     {
-      "G": "DiGraph with 5 nodes and 9 edges",
+      "G": "DiGraph with 6 nodes and 5 edges",
       "mapping": {
-        "understanding of disease progression": "targeted therapy",
-        "secondarily progressive ms": "older treatment algorithms",
-        "siponimod": "immunotherapy",
-        "advanced treatment method": "cancer",
-        "10% of ms patients": "chemotherapy"
+        "interferon beta-1b": "surgery",
+        "multiple sclerosis": "cancer",
+        "disease progression": "patient education",
+        "new and emerging treatments": "outcomes",
+        "interferon beta-1a": "treatment options",
+        "analysis": "advancements"
       },
-      "ga_edges": [
-        [
-          "understanding of disease progression",
-          "advanced treatment method",
-          "rel",
-          "ANALOGY"
-        ],
-        [
-          "siponimod",
-          "secondarily progressive ms",
-          "rel",
-          "ANALOGY"
-        ],
-        [
-          "10% of ms patients",
-          "siponimod",
-          "rel",
-          "ANALOGY"
-        ]
-      ],
+      "ga_edges": [],
       "smar_out": {
-        "Ga_size": 896,
-        "Ga_pruned_size": 349,
+        "Ga_size": 891,
+        "Ga_pruned_size": 313,
         "mapping": {
-          "understanding of disease progression": "targeted therapy",
-          "secondarily progressive ms": "older treatment algorithms",
-          "siponimod": "immunotherapy",
-          "advanced treatment method": "cancer",
-          "10% of ms patients": "chemotherapy"
-        },
-        "coverage": 1.0,
-        "selected": "VF2",
-        "cov_greedy": 0.16666666666666666,
-        "cov_vf2": 1.0,
-        "G_interp": "DiGraph with 5 nodes and 9 edges",
-        "G_extended": "DiGraph with 5 nodes and 9 edges"
-      }
-    },
-    {
-      "G": "DiGraph with 4 nodes and 6 edges",
-      "mapping": {
-        "siponimod": "immunotherapy",
-        "secondarily progressive ms": "main strategy",
-        "advanced treatment method": "chemotherapy",
-        "10% of ms patients": "many patients"
-      },
-      "ga_edges": [
-        [
-          "advanced treatment method",
-          "secondarily progressive ms",
-          "rel",
-          "ANALOGY"
-        ],
-        [
-          "advanced treatment method",
-          "10% of ms patients",
-          "rel",
-          "ANALOGY"
-        ]
-      ],
-      "smar_out": {
-        "Ga_size": 896,
-        "Ga_pruned_size": 349,
-        "mapping": {
-          "siponimod": "immunotherapy",
-          "secondarily progressive ms": "main strategy",
-          "advanced treatment method": "chemotherapy",
-          "10% of ms patients": "many patients"
-        },
-        "coverage": 1.0,
-        "selected": "VF2",
-        "cov_greedy": 0.25,
-        "cov_vf2": 1.0,
-        "G_interp": "DiGraph with 4 nodes and 6 edges",
-        "G_extended": "DiGraph with 4 nodes and 6 edges"
-      }
-    },
-    {
-      "G": "DiGraph with 4 nodes and 6 edges",
-      "mapping": {
-        "advanced treatment method": "targeted therapy",
-        "secondarily progressive ms": "older treatment algorithms",
-        "siponimod": "immunotherapy",
-        "10% of ms patients": "standard of care"
-      },
-      "ga_edges": [
-        [
-          "advanced treatment method",
-          "10% of ms patients",
-          "rel",
-          "ANALOGY"
-        ],
-        [
-          "siponimod",
-          "secondarily progressive ms",
-          "rel",
-          "ANALOGY"
-        ]
-      ],
-      "smar_out": {
-        "Ga_size": 896,
-        "Ga_pruned_size": 349,
-        "mapping": {
-          "advanced treatment method": "targeted therapy",
-          "secondarily progressive ms": "older treatment algorithms",
-          "siponimod": "immunotherapy",
-          "10% of ms patients": "standard of care"
-        },
-        "coverage": 1.0,
-        "selected": "VF2",
-        "cov_greedy": 0.25,
-        "cov_vf2": 1.0,
-        "G_interp": "DiGraph with 4 nodes and 6 edges",
-        "G_extended": "DiGraph with 4 nodes and 6 edges"
-      }
-    },
-    {
-      "G": "DiGraph with 4 nodes and 8 edges",
-      "mapping": {
-        "secondarily progressive ms": "main strategy",
-        "siponimod": "immunotherapy",
-        "advanced treatment method": "chemotherapy",
-        "10% of ms patients": "cancer"
-      },
-      "ga_edges": [
-        [
-          "siponimod",
-          "secondarily progressive ms",
-          "rel",
-          "ANALOGY"
-        ],
-        [
-          "advanced treatment method",
-          "siponimod",
-          "rel",
-          "ANALOGY"
-        ],
-        [
-          "advanced treatment method",
-          "10% of ms patients",
-          "rel",
-          "ANALOGY"
-        ]
-      ],
-      "smar_out": {
-        "Ga_size": 896,
-        "Ga_pruned_size": 349,
-        "mapping": {
-          "secondarily progressive ms": "main strategy",
-          "siponimod": "immunotherapy",
-          "advanced treatment method": "chemotherapy",
-          "10% of ms patients": "cancer"
-        },
-        "coverage": 1.0,
-        "selected": "VF2",
-        "cov_greedy": 0.2,
-        "cov_vf2": 1.0,
-        "G_interp": "DiGraph with 4 nodes and 8 edges",
-        "G_extended": "DiGraph with 4 nodes and 8 edges"
-      }
-    },
-    {
-      "G": "DiGraph with 4 nodes and 6 edges",
-      "mapping": {
-        "disease progression": "main strategy",
-        "frequency and severity of exacerbations": "chemotherapy",
-        "interferon beta-1b": "immunotherapy",
-        "interferon beta-1a": "effective new therapy"
-      },
-      "ga_edges": [
-        [
-          "frequency and severity of exacerbations",
-          "disease progression",
-          "rel",
-          "ANALOGY"
-        ],
-        [
-          "interferon beta-1b",
-          "interferon beta-1a",
-          "rel",
-          "ANALOGY"
-        ]
-      ],
-      "smar_out": {
-        "Ga_size": 896,
-        "Ga_pruned_size": 349,
-        "mapping": {
-          "disease progression": "main strategy",
-          "frequency and severity of exacerbations": "chemotherapy",
-          "interferon beta-1b": "immunotherapy",
-          "interferon beta-1a": "effective new therapy"
+          "interferon beta-1b": "surgery",
+          "multiple sclerosis": "cancer",
+          "disease progression": "patient education",
+          "new and emerging treatments": "outcomes",
+          "interferon beta-1a": "treatment options",
+          "analysis": "advancements"
         },
         "coverage": 1.0,
         "selected": "VF2",
         "cov_greedy": 0.0,
         "cov_vf2": 1.0,
-        "G_interp": "DiGraph with 4 nodes and 6 edges",
-        "G_extended": "DiGraph with 4 nodes and 6 edges"
+        "G_interp": "DiGraph with 6 nodes and 5 edges",
+        "G_extended": "DiGraph with 6 nodes and 5 edges"
+      }
+    },
+    {
+      "G": "DiGraph with 2 nodes and 2 edges",
+      "mapping": {
+        "interferon beta-1a": "cancer patient education",
+        "disease progression": "challenges"
+      },
+      "ga_edges": [],
+      "smar_out": {
+        "Ga_size": 891,
+        "Ga_pruned_size": 313,
+        "mapping": {
+          "interferon beta-1a": "cancer patient education",
+          "disease progression": "challenges"
+        },
+        "coverage": 1.0,
+        "selected": "VF2",
+        "cov_greedy": 0.0,
+        "cov_vf2": 1.0,
+        "G_interp": "DiGraph with 2 nodes and 2 edges",
+        "G_extended": "DiGraph with 2 nodes and 2 edges"
+      }
+    },
+    {
+      "G": "DiGraph with 5 nodes and 6 edges",
+      "mapping": {
+        "disease progression": "treatments",
+        "multiple sclerosis": "surgery",
+        "clinically isolated syndrome": "therapeutic options",
+        "interferon beta-1b": "treatment options",
+        "interferon beta-1a": "advancement"
+      },
+      "ga_edges": [
+        [
+          "clinically isolated syndrome",
+          "multiple sclerosis",
+          "rel",
+          "ANALOGY"
+        ]
+      ],
+      "smar_out": {
+        "Ga_size": 891,
+        "Ga_pruned_size": 313,
+        "mapping": {
+          "disease progression": "treatments",
+          "multiple sclerosis": "surgery",
+          "clinically isolated syndrome": "therapeutic options",
+          "interferon beta-1b": "treatment options",
+          "interferon beta-1a": "advancement"
+        },
+        "coverage": 1.0,
+        "selected": "VF2",
+        "cov_greedy": 0.0,
+        "cov_vf2": 1.0,
+        "G_interp": "DiGraph with 5 nodes and 6 edges",
+        "G_extended": "DiGraph with 5 nodes and 6 edges"
+      }
+    },
+    {
+      "G": "DiGraph with 5 nodes and 5 edges",
+      "mapping": {
+        "analysis": "study",
+        "new and emerging treatments": "new therapies",
+        "disease progression": "advances",
+        "primary progressive multiple sclerosis": "overview",
+        "700,000 eu people": "millions of deaths worldwide every year"
+      },
+      "ga_edges": [],
+      "smar_out": {
+        "Ga_size": 891,
+        "Ga_pruned_size": 313,
+        "mapping": {
+          "analysis": "study",
+          "new and emerging treatments": "new therapies",
+          "disease progression": "advances",
+          "primary progressive multiple sclerosis": "overview",
+          "700,000 eu people": "millions of deaths worldwide every year"
+        },
+        "coverage": 0.0,
+        "selected": "GreedyX",
+        "cov_greedy": 0.0,
+        "cov_vf2": 0.0
+      }
+    },
+    {
+      "G": "DiGraph with 6 nodes and 5 edges",
+      "mapping": {
+        "primary progressive multiple sclerosis": "cancer",
+        "multiple sclerosis": "patient education",
+        "non-linear and heterogeneous disease progression": "outcomes",
+        "modeling disease progression trajectories": "surgery",
+        "new treatments": "treatment options",
+        "disease progression models": "advancements"
+      },
+      "ga_edges": [],
+      "smar_out": {
+        "Ga_size": 891,
+        "Ga_pruned_size": 313,
+        "mapping": {
+          "primary progressive multiple sclerosis": "cancer",
+          "multiple sclerosis": "patient education",
+          "non-linear and heterogeneous disease progression": "outcomes",
+          "modeling disease progression trajectories": "surgery",
+          "new treatments": "treatment options",
+          "disease progression models": "advancements"
+        },
+        "coverage": 1.0,
+        "selected": "VF2",
+        "cov_greedy": 0.0,
+        "cov_vf2": 1.0,
+        "G_interp": "DiGraph with 6 nodes and 5 edges",
+        "G_extended": "DiGraph with 6 nodes and 5 edges"
       }
     }
   ],
-  "text": "Just as targeted therapy revolutionized cancer treatment by honing in on specific cellular processes, so an advanced understanding of disease progression in secondary progressive multiple sclerosis (SPMS) could lead to more precise interventions. Just as immunotherapy has become a main strategy for treating certain cancers, so siponimod represents a promising approach for addressing SPMS, offering a tailored response to the disease's unique challenges. Just as chemotherapy is reserved for a subset of cancer patients, so advanced treatment methods might be particularly beneficial for the 10% of MS patients who progress to SPMS, requiring more aggressive management strategies. Just as older treatment algorithms in cancer are continually reassessed in light of new evidence, so the main strategy for SPMS must evolve as our understanding of the disease deepens. Finally, just as the frequency and severity of exacerbations in cancer patients guide treatment adjustments, so monitoring these factors in MS could inform the use of therapies like interferon beta-1a and beta-1b, which act as immunotherapies to modulate the immune response.\n\nNext steps:\n- Investigate siponimod's long-term effects on SPMS progression.\n- Develop biomarkers for early identification of SPMS in MS patients.\n- Evaluate interferon beta therapies' impact on exacerbation patterns in SPMS."
+  "text": "Just as patient education plays a crucial role in managing cancer, so does understanding disease progression in multiple sclerosis serve as a foundation for developing effective therapies. In the realm of surgery, where precision and innovation lead to improved outcomes, interferon beta-1b emerges as a pivotal treatment option in the fight against multiple sclerosis. Similarly, advancements in treatment options, akin to cancer patient education, offer hope for those affected by this debilitating disease. Just as new therapies continually reshape the landscape of cancer treatment, so do new and emerging treatments promise to alter the trajectory of multiple sclerosis, providing fresh avenues for managing symptoms and slowing progression.\n\nIn the same way that challenges in cancer treatment demand ongoing study and adaptation, disease progression in multiple sclerosis requires a nuanced understanding to navigate its complexities. Just as therapeutic options evolve to address clinically isolated syndrome, so do advancements in interferon beta-1a offer promising pathways for managing multiple sclerosis. The millions of deaths worldwide every year underscore the urgency of finding effective solutions, much like the 700,000 EU people affected by primary progressive multiple sclerosis highlight the need for comprehensive analysis and study.\n\nAs surgery refines its techniques to address non-linear and heterogeneous outcomes, modeling disease progression trajectories in multiple sclerosis offers a similar opportunity for innovation and precision. Just as advancements in patient education can transform cancer treatment, so can new treatments redefine the landscape of multiple sclerosis care, offering hope and improved quality of life for those affected.\n\nNext steps:\n- Investigate new therapies for multiple sclerosis akin to cancer treatment innovations.\n- Develop models to predict disease progression, inspired by surgical precision.\n- Explore interferon beta-1a advancements for improved patient education outcomes."
 }

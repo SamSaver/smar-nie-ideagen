@@ -59,22 +59,14 @@ class G1Builder:
         feat2 = torch.from_numpy(F2).unsqueeze(0)
         A1_t  = torch.from_numpy(A1).unsqueeze(0)
         A2_t  = torch.from_numpy(A2).unsqueeze(0)
-        # TODO: Unbatched dimension because facing error if using the above one
-        # feat1 = torch.from_numpy(F1)
-        # feat2 = torch.from_numpy(F2)
-        # A1_t  = torch.from_numpy(A1)
-        # A2_t  = torch.from_numpy(A2)
+
         return (sn_nodes, fn_nodes, feat1, feat2, A1_t, A2_t)
 
     def neural_match(self, pretrain='AIDS700nef'):
         sn_nodes, fn_nodes, feat1, feat2, A1, A2 = self.build_genn_inputs()
         # Returns a (1, n1, n2) doubly‑stochastic matrix (soft permutation)
         X = genn_astar(feat1, feat2, A1, A2, pretrain=pretrain, beam_width=5, trust_fact=1)  # backend='pytorch' set earlier
-        # TODO: batched version commented
         X = X.squeeze(0).detach().cpu().numpy()                  # (n1, n2)
-
-        # if hasattr(X, "detach"):  # tensor
-        #         X = X.detach().cpu().numpy()
 
         # Turn into a hard permutation with Hungarian on -X
         r, c = linear_sum_assignment(-X)
@@ -453,89 +445,6 @@ class SMAR:
 
         return H
 
-    def path_lift_interpolation(
-        self,
-        f: Dict[str, str],
-        hop_k: int = 2,
-        synthetic: Tuple[str, ...] = ("order_link","sn_link","fn_link"),
-        allow_rev: bool = True
-    ) -> nx.DiGraph:
-        """
-        For every source edge (u->v):
-        - If rel is synthetic, find a shortest path in Ga between f(u) and f(v) with length <= hop_k,
-            and import those Ga edges (with their 'rel') into the source graph.
-        - If rel is real, keep existing behavior (direct edge import if present).
-        """
-        H = self.G_src.copy()
-        inv = {g:s for s,g in f.items()}
-        for u, v, d in self.G_src.edges(data=True):
-            if u not in f or v not in f:
-                continue
-            r = d.get('rel', '')
-            u2, v2 = f[u], f[v]
-
-            if r in synthetic:
-                # shortest path up to hop_k (direction can be relaxed for scaffold)
-                def _neighbors(x):
-                    for y in self.Ga_pruned.successors(x): yield x, y
-                    if allow_rev:
-                        for y in self.Ga_pruned.predecessors(x): yield y, x
-
-                # BFS for shortest path
-                from collections import deque
-                parent = {u2: None}
-                q = deque([u2])
-                found = False
-                while q and not found:
-                    x = q.popleft()
-                    # stop expansion when depth > hop_k
-                    # we track depth by walking parent pointers if needed
-                    for a,b in _neighbors(x):
-                        if a != x: continue
-                        if b in parent: continue
-                        # depth guard
-                        depth = 0
-                        t = x
-                        while t is not None:
-                            depth += 1; t = parent[t]
-                        if depth > hop_k: 
-                            continue
-                        parent[b] = x
-                        if b == v2:
-                            found = True; break
-                        q.append(b)
-
-                if found:
-                    # reconstruct path v2 <- ... <- u2
-                    path_nodes = []
-                    t = v2
-                    while t is not None:
-                        path_nodes.append(t)
-                        t = parent[t]
-                    path_nodes.reverse()
-                    # import edges along the path
-                    for i in range(len(path_nodes)-1):
-                        a, b = path_nodes[i], path_nodes[i+1]
-                        # pick direction from Ga if it exists; otherwise flip
-                        if self.Ga_pruned.has_edge(a, b):
-                            rel = self.Ga_pruned[a][b].get('rel', 'rel')
-                            s1, s2 = inv.get(a, a), inv.get(b, b)
-                        else:
-                            rel = self.Ga_pruned[b][a].get('rel', 'rel')
-                            s1, s2 = inv.get(b, b), inv.get(a, a)
-                        # both ends might be unmapped (intermediate analogy nodes): add them as new
-                        if s1 not in H:
-                            H.add_node(s1, label=self.Ga_pruned.nodes[a].get('label', s1), origin='ANALOGY_PATH')
-                        if s2 not in H:
-                            H.add_node(s2, label=self.Ga_pruned.nodes[b].get('label', s2), origin='ANALOGY_PATH')
-                        if not H.has_edge(s1, s2):
-                            H.add_edge(s1, s2, rel=rel, source={'ANALOGY'})
-            else:
-                # real relation in src: keep direct import if present
-                if self.Ga_pruned.has_edge(u2, v2) and not H.has_edge(u, v):
-                    H.add_edge(u, v, rel=self.Ga_pruned[u2][v2].get('rel', 'rel'), source={'ANALOGY'})
-        return H
-
     def omega1_extend_ctx(
         self,
         G,
@@ -634,9 +543,6 @@ class SMAR:
 
         # Gate for interpolation + ω¹ (use coverage after k-hop relax)
         if coverage >= self.edge_cover_min and len(mapping) >= max(2, int(0.6*len(self.G_src))):
-            # G_interp   = interpolate_relations_ctx(srcG, Ga_pruned, mapping, ec, t_rel_interp=0.45)
-            # G_interp   = path_lift_interpolation(srcG, Ga_pruned, mapping, hop_k=synthetic_hop_k)
-            # G_extended = omega1_extend_ctx(G_interp, Ga_pruned, mapping, ec, max_neighbors=3, t_rel_neighbor=0.40)
             G_interp = self.must_materialize_interpolation(mapping, hop_ladder=(2,3,4), bridge_topk=6)
             G_extended = self.omega1_extend_ctx(G_interp, mapping, max_neighbors=5, t_rel_neighbor=0.20)
             result.update({"G_interp": G_interp, "G_extended": G_extended})
@@ -663,7 +569,7 @@ class SMAR:
         snG: nx.DiGraph = nie_result["SN_linear"]
         fnG: nx.DiGraph = nie_result["FN_linear"]
 
-        # TODO: Commenting this as it is failing in modular code (Compare Input to this with IPYNB version Input)
+        # NOTE: Commenting this as it is failing in modular code (Compare Input to this with IPYNB version Input)
         # Can we test by running input from one verson in other verson code
         # g1_builder = G1Builder(snG, fnG, self.model_embeddings)
         # newG1, mapping_genn, X = g1_builder.build_newG1()

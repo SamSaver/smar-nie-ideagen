@@ -49,7 +49,8 @@ class NodeImportanceEstimator:
             backtrack_budget=1, 
             alias_hop_budget=1,
             depth_decay=0.92, 
-            min_path_len=3
+            min_path_len=3,
+            coverage_gate=0.6
     ):
         self.Gp = Gp
         self.Ud = Ud
@@ -67,6 +68,7 @@ class NodeImportanceEstimator:
         self.alias_hop_budget = alias_hop_budget
         self.depth_decay = depth_decay
         self.min_path_len = min_path_len
+        self.coverage_gate = coverage_gate
 
     # ----------------------------
     # 0) Build Th as a directed multigraph (labels preserved)
@@ -372,8 +374,9 @@ class NodeImportanceEstimator:
         sim_gp_to_gc = np.max(E_gp @ E_gc.T, axis=1)  # |Gp|
 
         # coverage = fraction of nodes with sim >= 0.6 (tunable)
-        cov_gc = float(np.mean(sim_gc_to_gp >= 0.6))
-        cov_gp = float(np.mean(sim_gp_to_gc >= 0.6))
+        cov_gate = float(self.coverage_gate)
+        cov_gc = float(np.mean(sim_gc_to_gp >= cov_gate))
+        cov_gp = float(np.mean(sim_gp_to_gc >= cov_gate))
 
         # symmetric score with coverage component
         score_nodes = 0.5 * (float(np.mean(sim_gc_to_gp)) + float(np.mean(sim_gp_to_gc)))

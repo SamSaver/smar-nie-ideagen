@@ -131,7 +131,7 @@ class Orchestrator:
     def _step1(self) -> Tuple[nx.DiGraph, List[str]]:
         t0 = time.time()
         prompt_parser = UserPromptParser(self.az_client)
-        gp_enricher = GpEnricher(self.az_client, self.az_emb_client)
+        gp_enricher = GpEnricher(self.az_client, self.az_emb_client, embed_func_override=self.local_embed_func)
         parsed = prompt_parser.run(self.text_context, temperature=self.llm_temperature)
         enriched = gp_enricher.enrich_gp_with_openkg(
             gp_payload=parsed["payload"],
@@ -187,8 +187,8 @@ class Orchestrator:
     def _step4(self, Gp: nx.DiGraph, Gd: nx.DiGraph, complex_model: Any) -> Tuple[List[str], List[str], List[tuple]]:
         t0 = time.time()
         ltd = LatentTripleDiscoverer(
-            Gp, Gd, complex_model, self.embed_func, self.az_client,
-            theta=0.8, k_per_mask=20, min_score=None, topk_per_rel=15 if self.quick else 30,
+            Gp, Gd, complex_model, self.local_embed_func, self.az_client,
+            theta=self._calib['theta_psi'], k_per_mask=20, min_score=None, topk_per_rel=15 if self.quick else 30,
             n_clusters=8 if self.quick else 12
         )
         latent = ltd.discover_latent_triples()
@@ -199,18 +199,19 @@ class Orchestrator:
     def _step5(self, Gp: nx.DiGraph, Ud, Vd, Th):
         t0 = time.time()
         nie = NodeImportanceEstimator(
-            Gp, Ud, Vd, Th, self.embed_func,
-            sim_threshold=0.5,
+            Gp, Ud, Vd, Th, self.local_embed_func,
+            sim_threshold=self._calib["sim_threshold"],
             max_depth=3 if self.quick else 4,
             max_branch=8 if self.quick else 12,
             topB_per_frontier=3 if self.quick else 4,
             sn_fn_top_k=2 if self.quick else 3,
             rank_use="max",
-            soft_node_sim=0.88,
+            soft_node_sim=self._calib["soft_node_sim"],
             backtrack_budget=1,
             alias_hop_budget=1,
             depth_decay=0.92,
             min_path_len=3,
+            coverage_gate=self._calib["coverage_gate"],
         )
         res = nie.generate_idea_pathways()
         print(f"[{_now()}] Step 5 DONE in {time.time()-t0:.1f}s")
@@ -220,11 +221,84 @@ class Orchestrator:
         t0 = time.time()
         smar = SMARRunner()
         res = smar.multi_output_narrative(
-            nie_results, Ga, self.embed_func, self.text_context, E,
+            nie_results, Ga, self.local_embed_func, self.text_context, E,
             k=5, selection_key="score", chat_client=self.az_client, chat_deployment="gpt-4o"
         )
         print(f"[{_now()}] Step 6 DONE in {time.time()-t0:.1f}s")
         return res
+    
+    def _calibrate_cosine_gates(self, Gp: nx.DiGraph, Gd: nx.MultiDiGraph,
+                                embed_func, 
+                                sample_gp: int = 600, sample_gd: int = 1600,
+                                seed: int = 42):
+        """
+        Calibrate cosine gates based on the actual cosine distribution between
+        Gp labels and Gd labels for the CURRENT embedder.
+
+        Returns dict with:
+        - theta_psi       : gate for psi_disambiguation (Step 4)
+        - sim_threshold   : base gate for NIE chaining (Step 5)
+        - soft_node_sim   : 'alias' gate for soft node equality (Step 5)
+        - coverage_gate   : replaces hard-coded 0.6 in gp_similarity_score
+        """
+        import numpy as np
+        t0 = time.time()
+        rng = np.random.default_rng(seed)
+
+        def _labels(G):
+            out = []
+            for n, d in G.nodes(data=True):
+                lab = d.get("label") or (n if isinstance(n, str) else None)
+                if lab:
+                    lab = lab.strip()
+                    if lab:
+                        out.append(lab)
+            # de-dup while preserving order
+            seen, uniq = set(), []
+            for x in out:
+                if x not in seen:
+                    seen.add(x); uniq.append(x)
+            return uniq
+
+        gp_labs = _labels(Gp)
+        gd_labs = _labels(Gd)
+        if not gp_labs or not gd_labs:
+            # conservative defaults that work well with MiniLM/mpnet-like models
+            return dict(theta_psi=0.78, sim_threshold=0.55, soft_node_sim=0.90, coverage_gate=0.60)
+
+        if len(gp_labs) > sample_gp:
+            gp_labs = list(rng.choice(gp_labs, size=sample_gp, replace=False))
+        if len(gd_labs) > sample_gd:
+            gd_labs = list(rng.choice(gd_labs, size=sample_gd, replace=False))
+
+        # Embed once
+        E_gp = embed_func(gp_labs, normalize=True)
+        E_gd = embed_func(gd_labs, normalize=True)
+        # Cosine matrix (normalized → dot)
+        S = E_gd @ E_gp.T           # shape: |gd| x |gp|
+        # For “does any GP match this GD?” we use row-wise maxima
+        row_max = S.max(axis=1)     # |gd|
+        # For symmetry, also column maxima (how well gp items are explained by gd)
+        col_max = S.max(axis=0)     # |gp|
+
+        # Percentile gates (tune here if you like)
+        # psi tends to need a stricter gate than chaining
+        theta_psi     = float(np.quantile(row_max, 0.90))  # stricter
+        sim_threshold = float(np.quantile(row_max, 0.80))  # base
+        soft_node_sim = float(np.quantile(row_max, 0.95))  # aliasing should be high
+        # Coverage gate used inside gp_similarity_score (replaces 0.6)
+        coverage_gate = float(np.quantile(np.concatenate([row_max, col_max]), 0.60))
+
+        # Safety floors/ceilings
+        theta_psi     = max(0.50, min(theta_psi, 0.97))
+        sim_threshold = max(0.40, min(sim_threshold, 0.95))
+        soft_node_sim = max(0.70, min(soft_node_sim, 0.99))
+        coverage_gate = max(0.45, min(coverage_gate, 0.90))
+
+        print(f"[{_now()}] [Pseudo-step] Caliberation DONE in {time.time()-t0:.1f}s")
+
+        return dict(theta_psi=theta_psi, sim_threshold=sim_threshold,
+                    soft_node_sim=soft_node_sim, coverage_gate=coverage_gate)
 
     # ----- main orchestrate -----
     def orchestrate(self):
@@ -243,6 +317,12 @@ class Orchestrator:
             t0 = time.time()
             Gd = self._build_Gd(Gp, search_keywords)
             print(f"[{_now()}] Step 2 (Gd) DONE in {time.time()-t0:.1f}s")
+
+        self._calib = self._calibrate_cosine_gates(Gp, Gd, self.local_embed_func)
+        print(f"[calib] theta_psi={self._calib['theta_psi']:.2f}  "
+            f"sim_threshold={self._calib['sim_threshold']:.2f}  "
+            f"soft_node_sim={self._calib['soft_node_sim']:.2f}  "
+            f"coverage_gate={self._calib['coverage_gate']:.2f}")
 
         # Step 3
         complex_model, E = self._step3(Gd)
@@ -280,7 +360,7 @@ def cli_run(
     # knobs
     quick: bool = typer.Option(False, help="Fast iteration mode (smaller budgets/epochs)"),
     max_workers: int = typer.Option(2, help="Parallel workers (for background Ga)"),
-    epochs: Optional[int] = typer.Option(None, help="Override KGE epochs"),
+    epochs: Optional[int] = typer.Option(100, help="Override KGE epochs"),
     llm_temperature: float = typer.Option(0.2, help="LLM temperature for Step 1 & Step 6"),
     embed_batch: int = typer.Option(100, help="Embedding batch size"),
 ):

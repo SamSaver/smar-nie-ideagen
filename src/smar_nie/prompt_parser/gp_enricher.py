@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import json
 from typing import Any, Dict, List, Tuple, Optional, Set
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import numpy as np
 import requests
@@ -17,22 +18,24 @@ from smar_nie.utils.azure import _make_client, make_azure_embed_func
 
 class GpEnricher:
     def __init__(
-        self,
-        client: Optional[Any] = None,
-        emb_client: Optional[Any] = None,
-        use_cache: bool = True,
-        temperature: float = 0.2,
-    ):
-        # LLM client
+            self, 
+            client: Optional[Any] = None, 
+            emb_client: Optional[Any] = None,
+            use_cache: bool = True, 
+            temperature: float = 0.2,
+            embed_func_override=None
+        ):
         self.client = client or _make_client()
-        # Embeddings client
-        if not emb_client:
-            emb_client = _make_client(type="embedding")
-        self._embed_texts = make_azure_embed_func(
-            emb_client,
-            deployment_env_var="AZURE_OPENAI_EMBED_DEP_NAME",
-            batch_size=64,
-        )
+        if embed_func_override is not None:
+            self._embed_texts = embed_func_override # use local embedder
+        else:
+            if not emb_client:
+                emb_client = _make_client(type="embedding")
+            self._embed_texts = make_azure_embed_func(
+                emb_client,
+                deployment_env_var="AZURE_OPENAI_EMBED_DEP_NAME",
+                batch_size=64,
+            )
         self.use_cache = use_cache
         self.temperature = float(temperature)
         self._cache: Dict[Tuple[str, float], Dict[str, Any]] = {}
@@ -292,6 +295,53 @@ class GpEnricher:
             deduped.append(t)
         return deduped, search_keywords_all
 
+    def _gather_candidates_parallel(self, k_list: List[str], max_entities_per_k: int, lang: str, max_workers: int = 8
+    ) -> List[Dict[str, Any]]:
+        """
+        Returns list of dicts: {"s": str, "p": str, "o": str, "source": "wikidata", "meta": {...}}
+        """
+        def task(k_i: str):
+            out = []
+            try:
+                kg_items = self.googlekg_search(k_i, limit=max_entities_per_k, lang=lang) or []
+                for it in kg_items:
+                    wiki = self._extract_wikipedia_url(it)
+                    if not wiki:
+                        continue
+                    qid = self._wikipedia_to_qid(wiki, lang=lang)
+                    if not qid:
+                        continue
+                    wt = self.wd_outgoing_triples(qid, limit=40, lang=lang)
+                    for _qid, s_label, p_label, o_label, p_id, o_qid in wt:
+                        out.append({
+                            "s": s_label or "",
+                            "p": p_label or "",
+                            "o": o_label or "",
+                            "source": "wikidata",
+                            "meta": {"qid": _qid, "p": p_id, "o_qid": o_qid, "wiki": wiki}
+                        })
+            except Exception:
+                return []
+            return out
+
+        results: List[Dict[str, Any]] = []
+        if not k_list:
+            return results
+        with ThreadPoolExecutor(max_workers=min(max_workers, len(k_list))) as ex:
+            futs = [ex.submit(task, k) for k in k_list]
+            for f in as_completed(futs):
+                items = f.result() or []
+                results.extend(items)
+        # dedup (lowercased triple)
+        seen = set()
+        deduped = []
+        for t in results:
+            key = (t["s"].lower(), t["p"].lower(), t["o"].lower())
+            if key in seen:
+                continue
+            seen.add(key); deduped.append(t)
+        return deduped
+
     # ------------------ Enrichment (single entry) ------------------
     def enrich_gp_with_openkg(
         self,
@@ -318,70 +368,47 @@ class GpEnricher:
         added, rejected = [], []
         survivors: List[Dict[str, Any]] = []
 
-        unique_kis, records = self.select_kis_via_llm(triples, batch_size=16, return_with_reasons=True)
+        unique_kis, records = self.select_kis_via_llm(triples, batch_size=32, return_with_reasons=True)
         records = records or []
 
-        # Precompute pooled embeddings for all prompt triples
+        # (A) Gather candidates for ALL k_i in parallel (Google KG + Wikidata)
+        candidates = self._gather_candidates_parallel(unique_kis, max_entities_per_k=max_entities_per_k, lang=lang, max_workers=6)
+        if not candidates:
+            return {
+                "graph": H, "added": [], "rejected": [], 
+                "details": {"threshold": sim_threshold},
+                "search_keywords": []
+            }
+
+        # (B) Precompute pooled embeddings for all prompt triples (already in your code)
         flat_prompt_parts: List[str] = []
         for s_i, p_i, o_i in triples:
             flat_prompt_parts.extend([s_i, p_i, o_i])
         flat_prompt_vecs = self._embed_texts(flat_prompt_parts)
         prompt_triple_embs = [
-            self._pool_triple(*flat_prompt_vecs[i : i + 3]) for i in range(0, len(flat_prompt_vecs), 3)
+            self._pool_triple(*flat_prompt_vecs[i:i+3]) for i in range(0, len(flat_prompt_vecs), 3)
         ]
 
-        for record in records:
-            k_i = record["k_i"]
-            index = record["abs_index"]
-            triple_i = triples[index]
+        # (C) Embed ALL candidate triples ONCE
+        flat_texts = []
+        for t in candidates:
+            flat_texts.extend([t["s"], t["p"], t["o"]])
+        flat_embs = self._embed_texts(flat_texts)
+        cand_trip_embs = [flat_embs[i:i+3] for i in range(0, len(flat_embs), 3)]
+        assert len(cand_trip_embs) == len(candidates), "Embedding/candidate count mismatch."
 
-            candidates = []
-            if use_googlekg:
-                try:
-                    kg_items = self.googlekg_search(k_i, limit=max_entities_per_k, lang=lang)
-                except Exception:
-                    print("Failed Google KG Search")
-                    kg_items = []
+        # (D) Score candidates vs prompt triple set (max similarity)
+        for t, (e_s, e_p, e_o) in zip(candidates, cand_trip_embs):
+            cand_emb = self._pool_triple(e_s, e_p, e_o)
+            sim = 0.0
+            for pe in prompt_triple_embs:
+                sim = max(sim, self._cosine(pe, cand_emb))
+            if sim >= sim_threshold:
+                survivors.append({**t, "sim": float(sim)})
             else:
-                kg_items = []
+                rejected.append({**t, "sim": float(sim)})
 
-            for it in kg_items:
-                wiki = self._extract_wikipedia_url(it)
-                if not wiki:
-                    continue
-                qid = self._wikipedia_to_qid(wiki, lang=lang)
-                if qid:
-                    wt = self.wd_outgoing_triples(qid, limit=40, lang=lang)
-                    for _qid, s_label, p_label, o_label, p_id, o_qid in wt:
-                        candidates.append(
-                            ("wikidata", s_label, p_label, o_label, {"qid": _qid, "p": p_id, "o_qid": o_qid, "wiki": wiki})
-                        )
-
-            if not candidates:
-                continue
-
-            # Batch-embed candidate triples
-            flat_texts = []
-            for (_, sl, pl, ol, _) in candidates:
-                flat_texts.extend([sl or "", pl or "", ol or ""])
-            flat_embs = self._embed_texts(flat_texts)
-            cand_triple_embs = [flat_embs[i : i + 3] for i in range(0, len(flat_embs), 3)]
-            assert len(cand_triple_embs) == len(candidates), "Embedding/candidate count mismatch."
-
-            # Score vs prompt_triple_embs (max over all prompt triples)
-            for cand, (e_s, e_p, e_o) in zip(candidates, cand_triple_embs):
-                source, sl, pl, ol, meta = cand
-                cand_emb = self._pool_triple(e_s, e_p, e_o)
-                sim = 0.0
-                for prompt_triple_emb in prompt_triple_embs:
-                    sim = max(sim, self._cosine(prompt_triple_emb, cand_emb))
-
-                if sim >= sim_threshold:
-                    survivors.append({"s": sl, "p": pl, "o": ol, "source": source, "meta": meta, "sim": float(sim)})
-                else:
-                    rejected.append({"s": sl, "p": pl, "o": ol, "source": source, "meta": meta, "sim": float(sim)})
-
-        # Single LLM filter pass
+        # (E) Single LLM filter pass (unchanged)
         deployment = os.getenv("AZURE_OPENAI_LLM_DEP_NAME", "gpt-4o")
         accepted, search_keywords = self.llm_filter_candidates(
             prompt_text=prompt_text,
@@ -391,30 +418,26 @@ class GpEnricher:
             max_candidates_per_call=120,
         )
 
-        # DAG merge
+        # (F) DAG merge (unchanged except reading meta from survivors list)
         seen_edges = set()
         for t in accepted:
             sl, pl, ol = t["s"], t["p"], t["o"]
             meta = next((x["meta"] for x in survivors if x["s"] == sl and x["p"] == pl and x["o"] == ol), {})
-            key = (
-                (meta.get("qid", "") or sl.lower()),
+            key = ((meta.get("qid", "") or sl.lower()),
                 (meta.get("p", "") or pl.lower()),
-                (meta.get("o_qid", "") or ol.lower()),
-            )
-            if key in seen_edges:
+                (meta.get("o_qid", "") or ol.lower()))
+            if key in seen_edges: 
                 continue
             seen_edges.add(key)
 
-            u = ("G_o", f"s:{sl.lower()}")
-            v = ("G_o", f"o:{ol.lower()}")
+            u = ("G_o", f"s:{sl.lower()}"); v = ("G_o", f"o:{ol.lower()}")
             if u not in H:
-                H.add_node(u, label=sl, role="subject", source=t.get("source", ""), **({"qid": meta.get("qid")} if meta else {}))
+                H.add_node(u, label=sl, role="subject", source=t.get("source",""), **({"qid": meta.get("qid")} if meta else {}))
             if v not in H:
-                H.add_node(v, label=ol, role="object", source=t.get("source", ""), **({"qid": meta.get("o_qid")} if meta else {}))
-            H.add_edge(u, v, rel=pl, source=t.get("source", ""), sim=t.get("confidence", 0.7), **(meta or {}))
+                H.add_node(v, label=ol, role="object", source=t.get("source",""), **({"o_qid": meta.get("o_qid")} if meta else {}))
+            H.add_edge(u, v, rel=pl, source=t.get("source",""), sim=t.get("confidence", 0.7), **(meta or {}))
             if not nx.is_directed_acyclic_graph(H):
                 H.remove_edge(u, v)
-                # normalize rejected entry
                 rejected.append({"s": sl, "p": pl, "o": ol, "sim": t.get("confidence", 0.7), "reason": "cycle"})
             else:
                 added.append({"s": sl, "p": pl, "o": ol, "sim": t.get("confidence", 0.7), "source": t.get("source", ""), **(meta or {})})
